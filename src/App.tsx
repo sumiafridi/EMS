@@ -859,7 +859,7 @@ export default function App(){
   const secondTrainers=activeTrainers.filter((t:any)=>String(t.gender||"").toLowerCase()===gender);
   const trainer2=manualBatchTrainer2Id?secondTrainers.find((t:any)=>t.id===manualBatchTrainer2Id):null;
   if(manualBatchTrainerId&&!trainer){setNotice("Select an active same-gender master trainer.");return;}
-  if(isPresBatch&&(!trainer||!trainer2)){setNotice("Presiding / Senior APO batches require two active master trainers of the selected batch gender.");return;}
+  if(isPresBatch&&(!trainer||!trainer2||trainer.id===trainer2.id)){setNotice("Presiding / Senior APO batches require two different active master trainers of the selected batch gender.");return;}
   if(!isPresBatch&&manualBatchTrainer2Id){setNotice("APO + PO batches require exactly one same-gender master trainer.");return;}
   const lastNumber=Math.max(0,...batchRecords.filter((b:any)=>b.plan_id===plan.id).map((b:any)=>Number(b.batch_number)||0));
   const roleGroup=isPres?"Presiding / Senior APO":"APO + PO combined";
