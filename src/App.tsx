@@ -1646,13 +1646,13 @@ export default function App(){
   const activePeople=participantRecords.filter((p:any)=>![ "historical","superseded"].includes(String(p.status||"").toLowerCase()));
   const batchTotal=activeBatches.length;
   const ordinal=(n:number)=>{const v=n%100;return n+(v>=11&&v<=13?"th":n%10===1?"st":n%10===2?"nd":n%10===3?"rd":"th");};
-  const dateLabel=(v:any)=>{if(!v)return "";const d=new Date(String(v).slice(0,10)+"T00:00:00");return Number.isNaN(d.getTime())?String(v):ordinal(d.getDate())+" "+d.toLocaleDateString("en-GB",{month:"long",year:"numeric"});};
+  const dateParts=(v:any)=>{if(!v)return null;const d=new Date(String(v).slice(0,10)+"T00:00:00");return Number.isNaN(d.getTime())?null:{day:ordinal(d.getDate()),month:d.toLocaleDateString("en-GB",{month:"long"}),year:d.getFullYear()};};const dateLabel=(v:any)=>{const d=dateParts(v);return d?d.day+" "+d.month+", "+d.year:String(v||"");};
   const rows=activeBatches.flatMap((b:any)=>activePeople.filter((p:any)=>p.batch_id===b.id).map((p:any)=>{
    const st=staffRecords.find((x:any)=>x.id===p.staff_id),src=st?.source_data||{},pd=p.participant_data||{},bd=b.batch_data||{},venue=venueRecords.find((v:any)=>v.id===b.venue_id);
    const role=String(pd.role||"—"),name=String(st?.name||pd.staff_name||"—"),designation=String(st?.designation||src.Designation||"—"),bps=String(st?.bps_text||src.BPS||"—"),place=String(st?.place_of_posting||src["Place of Posting"]||"—"),cnic=String(st?.cnic||src["CNIC #"]||"—");
    const trainers=[bd.master_trainer_name,bd.second_master_trainer_name].filter(Boolean).join(" / ")||trainerRecords.filter((t:any)=>[bd.master_trainer_id,bd.second_master_trainer_id].includes(t.id)).map((t:any)=>t.name).filter(Boolean).join(" / ")||"Not assigned";
    const start=String(b.start_time||"").slice(0,5),end=String(b.end_time||"").slice(0,5),date=dateLabel(b.training_date),endDate=bd.end_date&&String(bd.end_date).slice(0,10)!==String(b.training_date||"").slice(0,10)?dateLabel(bd.end_date):"";
-   const dateTime=(endDate?date+" & "+endDate:date)+(start||end?" ("+(start||"—")+" To "+(end||"—")+")":"");
+   const d1=dateParts(b.training_date),d2=bd.end_date&&String(bd.end_date).slice(0,10)!==String(b.training_date||"").slice(0,10)?dateParts(bd.end_date):null;const dateRange=d1&&d2&&d1.month===d2.month&&d1.year===d2.year?d1.day+" & "+d2.day+" "+d1.month+", "+d1.year:(d2?date+" & "+endDate:date);const dateTime=dateRange+(start||end?" ("+(start||"—")+" To "+(end||"—")+")":"");
    return {BatchID:b.id,BatchNo:b.batch_number??"",BatchLabel:gender+" Batch "+b.batch_number+" of "+batchTotal,Participant:name+","+designation+",BPS-"+bps+","+place+","+cnic,Role:role,Trainers:trainers,DateTime:dateTime,Venue:venue?.name||bd.venue_name||"Not assigned",TrainingDate:String(b.training_date||"").slice(0,10)};
   }));
   const q=reportSearch.trim().toLowerCase();
