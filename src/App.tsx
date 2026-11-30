@@ -701,16 +701,22 @@ export default function App(){
  }
  async function setMasterTrainerState(trainer:any,action:"verify"|"disable"|"enable"){
   if(!districtId||!trainer?.id)return;
-  const nextStatus=action==="disable"?"Disabled":action==="enable"?"Active":"Active";
+  const nextStatus=action==="disable"?"Disabled":"Active";
   const nextPlaceholder=action==="verify"?false:Boolean(trainer.is_placeholder);
   if(action==="disable"&&!confirm("Disable "+(trainer.name||"this master trainer")+"? This trainer will be excluded from future training batches."))return;
   setBusy(true);
   try{
-   const q=await supabase.from("master_trainers").update({is_placeholder:nextPlaceholder,availability_status:nextStatus,source_data:{...(trainer.source_data||{}),"Verification Status":nextPlaceholder?"Unverified":"Verified","Availability Status":nextStatus}}).eq("id",trainer.id).eq("district_id",districtId);
-   if(q.error)throw q.error;
-   await loadDistrictData();
-   const refreshed=await supabase.from("master_trainers").select("*").eq("district_id",districtId);
-   if(!refreshed.error)setUploadRecords(refreshed.data||[]);
+   const nextSourceData={...(trainer.source_data||{}),"Verification Status":nextPlaceholder?"Pending":"Verified","Availability Status":nextStatus};
+   const {data,error}=await supabase.from("master_trainers")
+    .update({is_placeholder:nextPlaceholder,availability_status:nextStatus,source_data:nextSourceData})
+    .eq("id",trainer.id).eq("district_id",districtId).select("id").maybeSingle();
+   if(error)throw error;
+   if(!data?.id)throw new Error("No trainer was updated. Refresh the page and try again.");
+   // Update only this trainer in local state. Do not reload every district table
+   // or fetch the entire master_trainers table after a single-row change.
+   const updated={...trainer,is_placeholder:nextPlaceholder,availability_status:nextStatus,source_data:nextSourceData};
+   setTrainerRecords((current:any[])=>current.map((item:any)=>item.id===trainer.id?{...item,...updated}:item));
+   setUploadRecords((current:any[])=>current.map((item:any)=>item.id===trainer.id?{...item,...updated}:item));
    setNotice(action==="verify"?"Master trainer verified and enabled.":action==="disable"?"Master trainer disabled and excluded from future batches.":"Master trainer enabled.");
   }catch(e){setNotice("Master trainer update failed: "+(e instanceof Error?e.message:String(e)));}finally{setBusy(false);}
  }
