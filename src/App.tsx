@@ -52,8 +52,9 @@ export default function App(){
 
  const attendanceView=useMemo(()=>{
   const active=participantRecords.filter((p:any)=>!["historical","superseded"].includes(String(p.status||"").toLowerCase()));
+  const staffById=new Map(staffRecords.map((x:any)=>[x.id,x])),batchById=new Map(batchRecords.map((x:any)=>[x.id,x])),attendanceByParticipant=new Map(attendanceRecords.map((x:any)=>[x.participant_id,x]));
   const q=attendanceSearch.trim().toLowerCase();
-  return active.map((p:any)=>{const st=staffRecords.find((x:any)=>x.id===p.staff_id),b=batchRecords.find((x:any)=>x.id===p.batch_id),a=attendanceRecords.find((x:any)=>x.participant_id===p.id),gender=String(st?.gender||p.participant_data?.gender||"").toLowerCase().startsWith("f")?"Female":"Male",role=String(p.participant_data?.role||"—"),name=String(st?.name||p.participant_data?.staff_name||"");return {p,st,b,a,gender,role,name};})
+  return active.map((p:any)=>{const st=staffById.get(p.staff_id),b=batchById.get(p.batch_id),a=attendanceByParticipant.get(p.id),gender=String(st?.gender||p.participant_data?.gender||"").toLowerCase().startsWith("f")?"Female":"Male",role=String(p.participant_data?.role||"—"),name=String(st?.name||p.participant_data?.staff_name||"");return {p,st,b,a,gender,role,name};})
    .filter((x:any)=>(attendanceBatchFilter==="all"||x.p.batch_id===attendanceBatchFilter)&&(attendanceGenderFilter==="all"||x.gender===attendanceGenderFilter)&&(attendanceRoleFilter==="all"||x.role===attendanceRoleFilter)&&(!q||[x.name,x.st?.cnic,x.role,x.gender,x.b?.batch_number,x.st?.source_data?.Tehsil].join(" ").toLowerCase().includes(q)))
    .sort((x:any,y:any)=>String(x.b?.batch_number??"").localeCompare(String(y.b?.batch_number??""),undefined,{numeric:true})||x.gender.localeCompare(y.gender)||x.role.localeCompare(y.role)||x.name.localeCompare(y.name));
  },[participantRecords,staffRecords,batchRecords,attendanceRecords,attendanceBatchFilter,attendanceGenderFilter,attendanceRoleFilter,attendanceSearch]);
