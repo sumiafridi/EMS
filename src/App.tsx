@@ -691,7 +691,7 @@ export default function App(){
      const valid=!!key&&(gender==="male"||gender==="female")&&(key==="pres"||key==="srapo"?bps>=16:bps>=7&&bps<=15);
      const ordered=[...calculated].sort((a:any,b:any)=>Number(String(a.tehsil).toLowerCase()!==home.toLowerCase())-Number(String(b.tehsil).toLowerCase()!==home.toLowerCase()));
      let target:any=null;
-     if(valid)for(const st of ordered){const required=Number(st[key+g]||0),used=assignmentRecords.filter((a:any)=>a.station_id===st.id&&a.role===role&&String(a.assignment_status).toLowerCase()==="active"&&String(staffRecords.find((x:any)=>x.id===a.staff_id)?.gender||"").toLowerCase()===gender).length;if(used<required){target=st;break;}}
+     if(valid)for(const st of ordered){const required=Number((st as any)[key+g]||0),used=assignmentRecords.filter((a:any)=>a.station_id===st.id&&a.role===role&&String(a.assignment_status).toLowerCase()==="active"&&String(staffRecords.find((x:any)=>x.id===a.staff_id)?.gender||"").toLowerCase()===gender).length;if(used<required){target=st;break;}}
      if(target){const ins=await supabase.from("staff_assignments").insert({district_id:districtId,staff_id:participant.staff_id,station_id:target.id,role,assignment_status:"Active",assignment_data:{source:"training attendance",attendance_status:status,auto_assigned:true,gender,staff_tehsil:home,station_tehsil:target.tehsil}});if(ins.error)throw ins.error;}
     }
     await supabase.from("training_participants").update({status:"Trained"}).eq("id",participant.id).eq("district_id",districtId);
