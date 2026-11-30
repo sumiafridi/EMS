@@ -54,8 +54,7 @@ export default function App(){
 
  const attendanceToday=(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})();
  const activeTrainingStaffIds=useMemo(()=>new Set(participantRecords.filter((p:any)=>!["historical","superseded"].includes(String(p.status||"").toLowerCase())).map((p:any)=>p.staff_id)),[participantRecords]);
- const seniorTrainingSeatsRequired=useMemo(()=>trainingProjection.groups.filter((g:any)=>g.group==="Presiding / Senior APO").reduce((n:number,g:any)=>n+Number(g.seats||0),0),[trainingProjection]);
- const seniorTrainingSeatsAssigned=useMemo(()=>{const ids=new Set(batchRecords.filter((b:any)=>String(b.role_group||"").toLowerCase().includes("presiding")).map((b:any)=>b.id));return participantRecords.filter((p:any)=>ids.has(p.batch_id)&&!["historical","superseded"].includes(String(p.status||"").toLowerCase())).length;},[batchRecords,participantRecords]);
+
  const effectiveAttendanceRows=useMemo(()=>{
   const active=participantRecords.filter((p:any)=>!["historical","superseded"].includes(String(p.status||"").toLowerCase()));
   const staffById=new Map(staffRecords.map((x:any)=>[x.id,x])),batchById=new Map(batchRecords.map((x:any)=>[x.id,x])),attendanceByParticipant=new Map(attendanceRecords.map((x:any)=>[x.participant_id,x]));
@@ -1215,6 +1214,8 @@ export default function App(){
   ].map(x=>({...x,batches:Math.ceil(x.seats/x.size)}));
   return {groups,presBatchSize:presSize,apoBatchSize:combinedApoPoSize,poBatchSize:poSize,totalSeats:groups.reduce((n,x)=>n+x.seats,0),totalBatches:groups.reduce((n,x)=>n+x.batches,0),parallelDays:Math.max(groups[0].batches,groups[1].batches)+Math.max(groups[2].batches,groups[3].batches)};
  },[trainingDraft,reserveSummary,venueRecords]);
+ const seniorTrainingSeatsRequired=useMemo(()=>trainingProjection.groups.filter((g:any)=>g.group==="Presiding / Senior APO").reduce((n:number,g:any)=>n+Number(g.seats||0),0),[trainingProjection]);
+ const seniorTrainingSeatsAssigned=useMemo(()=>{const ids=new Set(batchRecords.filter((b:any)=>String(b.role_group||"").toLowerCase().includes("presiding")).map((b:any)=>b.id));return participantRecords.filter((p:any)=>ids.has(p.batch_id)&&!["historical","superseded"].includes(String(p.status||"").toLowerCase())).length;},[batchRecords,participantRecords]);
  const staffSupply=useMemo(()=>{
   const read=(r:any,...keys:string[])=>{for(const k of keys){const v=r?.[k]??r?.source_data?.[k];if(v!==undefined&&v!==null&&String(v).trim()!=="")return String(v).trim();}return "";};
   const rows=["Male","Female"].flatMap(g=>["BPS 16+","BPS 7–15","Other / unclassified"].map(group=>{
