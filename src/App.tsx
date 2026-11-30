@@ -56,7 +56,7 @@ export default function App(){
   const staffById=new Map(staffRecords.map((x:any)=>[x.id,x])),batchById=new Map(batchRecords.map((x:any)=>[x.id,x])),attendanceByParticipant=new Map(attendanceRecords.map((x:any)=>[x.participant_id,x]));
   return active.map((p:any)=>{
    const st=staffById.get(p.staff_id),b=batchById.get(p.batch_id),a=attendanceByParticipant.get(p.id),gender=String(st?.gender||p.participant_data?.gender||"").toLowerCase().startsWith("f")?"Female":"Male",role=String(p.participant_data?.role||"—"),name=String(st?.name||p.participant_data?.staff_name||"");
-   const savedStatus=String(a?.status||"").toLowerCase(),trainingDate=String(b?.training_date||"").slice(0,10),autoAbsent=!savedStatus&&!!trainingDate&&trainingDate<attendanceToday,effectiveStatus=autoAbsent?"Absent":(a?.status||"Pending");
+   const savedStatus=String(a?.status||"").toLowerCase(),trainingDate=String(b?.training_date||"").slice(0,10),autoAbsent=(!savedStatus||savedStatus==="pending")&&!!trainingDate&&trainingDate<attendanceToday,effectiveStatus=autoAbsent?"Absent":(a?.status||"Pending");
    return {p,st,b,a,gender,role,name,effectiveStatus,autoAbsent};
   });
  },[participantRecords,staffRecords,batchRecords,attendanceRecords,attendanceToday]);
@@ -1262,7 +1262,7 @@ export default function App(){
   const reserveRows=reserveSummary.categories.map(c=>{const actual=reserveRecords.filter(r=>{const st=staffById.get(r.staff_id);return String(r.reserve_status||"Available").toLowerCase()==="available"&&roleKey(String(r.reserve_role||""))===c.role&&val(st,"Gender","gender").toLowerCase()===c.gender.toLowerCase();}).length;return {...c,actual,shortage:Math.max(0,c.reserve-actual)};});
   const ineligibleActiveAssignments=assignmentRecords.filter(a=>String(a.assignment_status||"Active").toLowerCase()==="active"&&!isStaffDutyEligible(staffById.get(a.staff_id))).length;
   return {activeAssignments,ineligibleActiveAssignments,assignedRows,vacancyRows,staffIssues,invalidCnic,invalidMobile,duplicateCnic,trainerMale,trainerFemale,availableVenues:availableVenues.length,venueMale,venueFemale,venueCapacity,present,absent,pending,sundayBatches,venueConflicts,crossAssignments,reserveByRole,reserveRows,batchGroups};
- },[staffRecords,trainerRecords,venueRecords,assignmentRecords,reserveRecords,batchRecords,attendanceRecords,stations,dashboard]);
+ },[staffRecords,trainerRecords,venueRecords,assignmentRecords,reserveRecords,batchRecords,attendanceRecords,effectiveAttendanceRows,stations,dashboard]);
 
  const allocationConflicts=useMemo(()=>{
   const grouped=new Map<string,any[]>();
