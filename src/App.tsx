@@ -954,7 +954,37 @@ export default function App(){
     const effectiveCap=Math.max(1,Math.min(cap,venueCapacity));
     const neededBatches=Math.ceil(requiredSeats/effectiveCap);
     const people=allPeople.filter(p=>p.gender===g&&(isPres?["Presiding Officer","Senior APO"].includes(p.role):["APO","PO"].includes(p.role))&&!usedPeople.has(p.staff_id)&&!trainedStaffIds.has(p.staff_id));
-    const ordered=people.slice(0,requiredSeats);
+    // Match the reference HTML mixedSlices rule: start each 25-seat batch
+    // with floor(capacity/2) from each role, then give the remaining seat(s)
+    // to the role with the larger remaining queue. If one role is exhausted,
+    // the other role fills the available seats. This prevents role-by-role
+    // blocks (all Presiding first, then all Senior APO) inside the batch.
+    const mixedRoleSlices=(poolsInput:Record<string,any[]>,capacity:number)=>{
+     const pools:Record<string,any[]>={};Object.keys(poolsInput).forEach(k=>pools[k]=[...poolsInput[k]]);
+     const keys=Object.keys(pools),slices:any[][]=[];
+     while(keys.some(k=>pools[k].length)){
+      const active=keys.filter(k=>pools[k].length),slice:any[]=[];
+      if(active.length===1)slice.push(...pools[active[0]].splice(0,capacity));
+      else{
+       const half=Math.floor(capacity/2);
+       active.forEach(k=>slice.push(...pools[k].splice(0,half)));
+       let left=capacity-slice.length;
+       while(left>0){
+        const available=keys.filter(k=>pools[k].length);
+        if(!available.length)break;
+        available.sort((a,b)=>pools[b].length-pools[a].length);
+        const take=Math.min(left,pools[available[0]].length);
+        slice.push(...pools[available[0]].splice(0,take));left-=take;
+       }
+      }
+      if(slice.length)slices.push(slice);
+     }
+     return slices.flat().slice(0,Math.max(0,requiredSeats));
+    };
+    const rolePools=isPres
+     ?{"Presiding Officer":people.filter(p=>p.role==="Presiding Officer"),"Senior APO":people.filter(p=>p.role==="Senior APO")}
+     :{"APO":people.filter(p=>p.role==="APO"),"PO":people.filter(p=>p.role==="PO")};
+    const ordered=mixedRoleSlices(rolePools,effectiveCap);
     let participantIndex=0;
     for(let bi=0;bi<neededBatches;bi++){
      const daySlot=Math.floor(bi/(venues.length*2)),roomSlot=Math.floor((bi%(venues.length*2))/2),sessionNo=bi%2;
