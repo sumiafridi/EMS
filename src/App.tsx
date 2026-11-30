@@ -983,7 +983,7 @@ export default function App(){
      // it placed all Presiding Officers into early batches and Senior APOs later.
      return slices;
     };
-    const rolePools=isPres
+    const rolePools:Record<string,any[]>=isPres
      ?{"Presiding Officer":people.filter(p=>p.role==="Presiding Officer"),"Senior APO":people.filter(p=>p.role==="Senior APO")}
      :{"APO":people.filter(p=>p.role==="APO"),"PO":people.filter(p=>p.role==="PO")};
     const batchSlices=mixedRoleSlices(rolePools,effectiveCap);
