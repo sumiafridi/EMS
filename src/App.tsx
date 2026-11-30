@@ -979,32 +979,43 @@ export default function App(){
       }
       if(slice.length)slices.push(slice);
      }
-     return slices.flat().slice(0,Math.max(0,requiredSeats));
+     // Keep each slice as a separate batch. Flattening here was the defect:
+     // it placed all Presiding Officers into early batches and Senior APOs later.
+     return slices;
     };
     const rolePools=isPres
      ?{"Presiding Officer":people.filter(p=>p.role==="Presiding Officer"),"Senior APO":people.filter(p=>p.role==="Senior APO")}
      :{"APO":people.filter(p=>p.role==="APO"),"PO":people.filter(p=>p.role==="PO")};
-    const ordered=mixedRoleSlices(rolePools,effectiveCap);
-    let participantIndex=0;
+    const batchSlices=mixedRoleSlices(rolePools,effectiveCap);
+    const activeTrainers=trainerRecords.filter(t=>t.is_placeholder!==true&&String(t.availability_status||"").toLowerCase()==="active");
+    const maleTrainers=activeTrainers.filter(t=>String(t.gender||"").toLowerCase()==="male");
+    const femaleTrainers=activeTrainers.filter(t=>String(t.gender||"").toLowerCase()==="female");
+    const pairCapacity=Math.min(maleTrainers.length,femaleTrainers.length);
     for(let bi=0;bi<neededBatches;bi++){
-     const daySlot=Math.floor(bi/(venues.length*2)),roomSlot=Math.floor((bi%(venues.length*2))/2),sessionNo=bi%2;
+     // One Presiding/Sr APO batch runs across both daily sessions for two days.
+     // Each batch receives one male and one female trainer, as requested.
+     // Limit concurrent batches to available complete trainer pairs and
+     // interleave male/female groups so a trainer pair is never double-booked.
+     const trainerSlot=isPres?(bi*2+(g==="male"?0:1)):bi;
+     const pairIndex=isPres&&pairCapacity>0?trainerSlot%pairCapacity:0;
+     const daySlot=isPres?(pairCapacity>0?Math.floor(trainerSlot/pairCapacity):Math.floor(bi/venues.length)):Math.floor(bi/(venues.length*2));
+     const roomSlot=isPres?bi%venues.length:Math.floor((bi%(venues.length*2))/2);
+     const sessionNo=isPres?0:bi%2;
      let batchDate=start;for(let d=0;d<daySlot*duration;d++)batchDate=addWorkingDays(batchDate,1);
      let lastDate=batchDate;for(let d=1;d<duration;d++)lastDate=addWorkingDays(lastDate,1);
      if(!workingDate(batchDate)||lastDate>end||batchDate>end)throw new Error(roleGroup+" "+gender+" schedule exceeds its saved end date "+end+". Extend the plan dates or adjust capacity/duration.");
      const venue=venues[roomSlot%venues.length],vFrom=String(venue.available_from||venue.source_data?.available_from||"");const vTo=String(venue.available_to||venue.source_data?.available_to||"");
      if(vFrom&&batchDate<vFrom||vTo&&lastDate>vTo)throw new Error("Venue "+venue.name+" is not available for "+batchDate+" to "+lastDate+". Update venue availability or the plan dates.");
-     const sessionName=sessionNo===0?"Morning":"Evening";
+     const sessionName=isPres?"Morning + Evening":(sessionNo===0?"Morning":"Evening");
      const sessionValue=String(venue.available_sessions||venue.source_data?.sessions||"Both").toLowerCase();
-     if(sessionValue!=="both"&&sessionValue!==sessionName.toLowerCase())throw new Error("Venue "+venue.name+" is not available for the "+sessionName+" session.");
+     if(isPres&&sessionValue!=="both")throw new Error("Venue "+venue.name+" must be available for both morning and evening sessions for the two-day Presiding/Sr APO programme.");
+     if(!isPres&&sessionValue!=="both"&&sessionValue!==sessionName.toLowerCase())throw new Error("Venue "+venue.name+" is not available for the "+sessionName+" session.");
      const targetSeats=Math.min(effectiveCap,Math.max(0,requiredSeats-bi*effectiveCap));
-     const selected=ordered.slice(participantIndex,participantIndex+targetSeats);participantIndex+=selected.length;
-     const activeTrainers=trainerRecords.filter(t=>t.is_placeholder!==true&&String(t.availability_status||"").toLowerCase()==="active");
+     const selected=batchSlices[bi]||[];
      let trainer:any=null,trainer2:any=null;
      if(isPres){
-      const maleTrainers=activeTrainers.filter(t=>String(t.gender||"").toLowerCase()==="male");
-      const femaleTrainers=activeTrainers.filter(t=>String(t.gender||"").toLowerCase()==="female");
-      trainer=maleTrainers.length?maleTrainers[bi%maleTrainers.length]:null;
-      trainer2=femaleTrainers.length?femaleTrainers[bi%femaleTrainers.length]:null;
+      trainer=pairCapacity?maleTrainers[pairIndex]:null;
+      trainer2=pairCapacity?femaleTrainers[pairIndex]:null;
      }else{
       const trainers=activeTrainers.filter(t=>String(t.gender||"").toLowerCase()===g);
       trainer=trainers.find(t=>!apoTrainerUse.has(batchDate+"|"+sessionName+"|"+g+"|"+t.id))||null;
@@ -1015,7 +1026,7 @@ export default function App(){
      const trainerStatus=isPres?(trainerAssigned?"Assigned":"Trainer Pair Required"):(trainerAssigned?"Assigned":"Trainer Required");
      const batch_data={generation_status:"Draft",required_seats:targetSeats,assigned_seats:selected.length,missing_staff_count:Math.max(0,targetSeats-selected.length),end_date:lastDate,duration_days:duration,session:sessionName,classroom:venue.classroom||venue.source_data?.classroom||venue.address,venue_name:venue.name,master_trainer_id:trainer?.id||null,master_trainer_name:trainer?.name||"",second_master_trainer_id:trainer2?.id||null,second_master_trainer_name:trainer2?.name||"",trainer_assignment_status:trainerStatus,trainer_pair_rule:isPres?"One male + one female trainer":"One same-gender trainer",include_sunday:includeSunday};
      const room=roomByVenue.get(venue.id);
-     batchesToSave.push({district_id:districtId,plan_id:plan.id,batch_number:batchNumber,training_date:batchDate,start_time:sessionNo===0?morningStart:eveningStart,end_time:sessionNo===0?morningEnd:eveningEnd,gender_group:gender,role_group:roleGroup,venue_id:venue.id,room_id:room?.id||null,capacity:effectiveCap,batch_data});
+     batchesToSave.push({district_id:districtId,plan_id:plan.id,batch_number:batchNumber,training_date:batchDate,start_time:isPres?morningStart:(sessionNo===0?morningStart:eveningStart),end_time:isPres?eveningEnd:(sessionNo===0?morningEnd:eveningEnd),gender_group:gender,role_group:roleGroup,venue_id:venue.id,room_id:room?.id||null,capacity:effectiveCap,batch_data});
      selected.forEach(p=>{usedPeople.add(p.staff_id);participantsToSave.push({plan_id:plan.id,batch_number:batchNumber,staff_id:p.staff_id,status:"Assigned",participant_data:{role:p.role,gender,staff_name:p.name,source:p.source,training_group:roleGroup}});});
     }
    }
@@ -1556,7 +1567,8 @@ export default function App(){
     const bd=b.batch_data||{},venue=venueRecords.find((v:any)=>v.id===b.venue_id);
     const trainerNames=[bd.master_trainer_name,bd.second_master_trainer_name].filter(Boolean).join(" / ")||trainerRecords.filter((t:any)=>[bd.master_trainer_id,bd.second_master_trainer_id].includes(t.id)).map((t:any)=>t.name).filter(Boolean).join(" / ");
     const required=Number(bd.required_seats??b.capacity??0),assigned=people.length,missing=Math.max(Number(bd.missing_staff_count||0),required>assigned?required-assigned:0);
-    const status=missing>0?"STAFF SHORTAGE: "+missing+" missing of "+required+" required":bd.trainer_assignment_status==="Trainer Pair Required"?"TRAINER PAIR REQUIRED (1 MALE + 1 FEMALE)":bd.trainer_assignment_status==="Trainer Required"?"TRAINER REQUIRED":"OK";
+    const hasTrainer1=!!(bd.master_trainer_id||bd.master_trainer_name),hasTrainer2=!!(bd.second_master_trainer_id||bd.second_master_trainer_name);
+    const status=missing>0?"STAFF SHORTAGE: "+missing+" missing of "+required+" required":(isPres&&!(hasTrainer1&&hasTrainer2))?"TRAINER PAIR REQUIRED (1 MALE + 1 FEMALE)":bd.trainer_assignment_status==="Trainer Required"?"TRAINER REQUIRED":"OK";
     const base={Sr:i+1,Gender:b.gender_group||"—",Batch:b.batch_number??"—",District:activeDistrict?.name||"—",Tehsil:"All tehsils",Constituency:"All constituencies in district",Date:fmt(b.training_date)+(bd.end_date&&bd.end_date!==b.training_date?" to "+fmt(bd.end_date):""),Trainings:Number(bd.duration_days||1),MasterTrainers:trainerNames||"Not assigned",Venue:[venue?.name||bd.venue_name,venue?.classroom||bd.classroom].filter(Boolean).join(" — ")||"Not assigned",Status:status};
     return isPres?{...base,MPres:roleCount("Presiding Officer"),FPres:0,TotalPres:pres,MSrAPO:roleCount("Senior APO"),FSrAPO:0,TotalSrAPO:sr,GrandTotal:assigned,Required:required,Assigned:assigned}:{...base,MAPO:apo,FAPO:0,TotalAPO:apo,MPO:po,FPO:0,TotalPO:po,GrandTotal:assigned,Required:required,Assigned:assigned};
    });
