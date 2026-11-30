@@ -1492,7 +1492,7 @@ export default function App(){
   const isPres=section==="Training Plan - Pres & Sr APO";
   if(!isPres&&section!=="Training Plan - APO & PO")return [];
   const roleGroup=isPres?"Presiding / Senior APO":"APO + PO combined";
-  const plans=trainingPlanRecords.filter((p:any)=>isPres?/pres|senior/i.test(String(p.plan_type||"")+" "+String(p.name||"")):/apo|po/i.test(String(p.plan_type||"")+" "+String(p.name||"")));
+  const plans=trainingPlanRecords.filter((p:any)=>{const type=String(p.plan_type||"").toLowerCase();return isPres?type==="presiding_srapo":type==="apo_po";});
   const planIds=new Set(plans.map((p:any)=>p.id));
   const activeParticipants=participantRecords.filter((p:any)=>!["historical","superseded"].includes(String(p.status||"").toLowerCase()));
   const fmt=(v:any)=>v?String(v).slice(0,10):"—";
