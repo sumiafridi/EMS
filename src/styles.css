@@ -278,3 +278,39 @@ body.ems-print-form3 #ems-form3-print .ems-form3-council>.ems-form3-heading>.ems
  .sidebar nav{display:block!important;overflow-y:auto!important}
  .main{margin-left:70px!important;width:calc(100% - 70px)!important;padding:18px 12px!important}
 }
+
+
+/* Master Trainer registers: use normal page scrolling, not nested table scrollbars. */
+.master-trainer-workspace .trainer-master-table,
+.master-trainer-records-table{
+  width:100%!important;
+  max-width:100%!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+.master-trainer-workspace .trainer-master-table table,
+.master-trainer-records-table table{
+  width:100%!important;
+  min-width:0!important;
+  table-layout:fixed!important;
+  white-space:normal!important;
+}
+.master-trainer-workspace .trainer-master-table th,
+.master-trainer-workspace .trainer-master-table td,
+.master-trainer-records-table th,
+.master-trainer-records-table td{
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+  vertical-align:top!important;
+  padding:9px 7px!important;
+  font-size:10px!important;
+}
+.master-trainer-workspace .trainer-master-table thead th{
+  position:sticky!important;
+  top:0!important;
+  z-index:3!important;
+}
+.master-trainer-records-table{margin:12px 0 20px!important;}
+.master-trainer-records-table .header-actions{display:flex;flex-wrap:wrap;gap:5px;}
+.master-trainer-records-table .btn{padding:6px 8px;font-size:10px;}
