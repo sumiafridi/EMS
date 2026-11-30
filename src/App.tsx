@@ -448,7 +448,7 @@ export default function App(){
     if(error)throw error;
    }
    for(const gender of ["Male","Female"]){
-    const rows=batchRecords.filter((b:any)=>b.plan_id===planRecord?.id&&String(b.gender_group||"").toLowerCase()===gender.toLowerCase()&&String(b.batch_data?.generation_status||"Active").toLowerCase()!=="superseded"&&b.batch_data?.manual!==true).sort((a:any,b:any)=>Number(a.batch_number||0)-Number(b.batch_number||0));
+    const rows=batchRecords.filter((b:any)=>b.plan_id===planRecord?.id&&String(b.gender_group||"").toLowerCase()===gender.toLowerCase()&&String(b.batch_data?.generation_status||"Active").toLowerCase()!=="superseded").sort((a:any,b:any)=>Number(a.batch_number||0)-Number(b.batch_number||0));
     if(!rows.length)continue;
     const rooms=venueRecords.filter((v:any)=>String(v.gender_group||v.source_data?.gender||"").toLowerCase()===gender.toLowerCase()&&String(v.availability??v.source_data?.availability??"yes").toLowerCase()!=="no"&&Number(v.capacity)>0&&!!String(v.classroom||v.source_data?.classroom||"").trim());
     const slotsPerDay=Math.max(1,rooms.length||new Set(rows.map((b:any)=>b.venue_id).filter(Boolean)).size)*(plan.kind==="pres"?1:2);
